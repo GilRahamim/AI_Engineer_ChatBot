@@ -159,12 +159,31 @@ def _convert(s: str) -> str:
     return "".join(out)
 
 
+# Code the converter must never touch: fenced blocks (an unclosed fence runs to
+# the end of the text) and inline code spans. In code, "_" is part of a name,
+# "{}" an empty dict, "$" a literal, "\n" an escape, and spaces are indentation.
+_CODE = re.compile(r"```.*?(?:```|\Z)|`[^`\n]+`", re.DOTALL)
+
+
 def latex_to_unicode(text: str) -> str:
     """Render LaTeX math fragments in ``text`` as readable Unicode.
 
     Handles both ``$...$`` / ``\\(...\\)`` delimited math and bare LaTeX commands
-    (which the local model often emits undelimited). Non-math text is untouched.
+    (which the local model often emits undelimited). Non-math text is untouched,
+    and so is anything inside a code fence or an inline code span.
     """
+    parts = _CODE.split(text)
+    if len(parts) == 1:
+        return _math_to_unicode(text)
+    code = _CODE.findall(text)
+    out = [_math_to_unicode(parts[0])]
+    for block, prose in zip(code, parts[1:]):
+        out.append(block)
+        out.append(_math_to_unicode(prose))
+    return "".join(out)
+
+
+def _math_to_unicode(text: str) -> str:
     if "\\" not in text and "^" not in text and "_" not in text and "$" not in text:
         return text
     text = re.sub(rf"\\(?:{_STRIP_WORDS})(?![a-zA-Z])", "", text)
