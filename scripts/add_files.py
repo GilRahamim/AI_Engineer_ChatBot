@@ -32,7 +32,10 @@ def main() -> None:
         files = scan_docs(docs_path, cfg.ingestion.supported_extensions)
         print(f"Found {len(files)} files, checking for new/changed...")
 
-    ingest_files(files, rebuild=False)
+    report = ingest_files(files, rebuild=False)
+    summary = report.format_summary()
+    if summary:
+        print(summary)
 
 
 if __name__ == "__main__":

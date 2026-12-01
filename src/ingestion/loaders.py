@@ -178,16 +178,19 @@ def load_notebook(path: Path) -> Document:
     )
 
 
-def load_document(path: Path) -> Optional[Document]:
+def read_document(path: Path) -> Document:
+    """Load one file, raising on failure so the caller can report why."""
     suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        return load_pdf(path)
+    if suffix == ".ipynb":
+        return load_notebook(path)
+    raise ValueError(f"unsupported file type {suffix!r}")
+
+
+def load_document(path: Path) -> Optional[Document]:
     try:
-        if suffix == ".pdf":
-            return load_pdf(path)
-        elif suffix == ".ipynb":
-            return load_notebook(path)
-        else:
-            logger.warning("Unsupported file type: %s", path)
-            return None
+        return read_document(path)
     except Exception as exc:
         logger.error("Failed to load %s: %s", path, exc)
         return None

@@ -159,7 +159,117 @@ def test_rerun_skips_unchanged_and_refuses_changed(fake_pipeline):
     pipeline.ingest_files([docs / "a.ipynb"])
     _FakeStore.added.clear()
 
-    assert pipeline.ingest_files([docs / "a.ipynb"]) == 0
+    assert pipeline.ingest_files([docs / "a.ipynb"]).new_chunks == 0
     _write_nb(docs / "a.ipynb", "v2 — edited")
-    assert pipeline.ingest_files([docs / "a.ipynb"]) == 0
+    assert pipeline.ingest_files([docs / "a.ipynb"]).new_chunks == 0
     assert _FakeStore.added == []
+
+
+# --- skipped-files report ----------------------------------------------------
+
+def _skipped(report):
+    return {s.key.rsplit("/", 1)[-1]: s for s in report.skipped}
+
+
+def test_report_lists_files_that_fail_to_load(fake_pipeline):
+    docs = fake_pipeline.paths.docs
+    _write_nb(docs / "good.ipynb", "real content")
+    (docs / "broken.ipynb").write_text("{ this is not json", encoding="utf-8")
+
+    report = pipeline.ingest_files(pipeline.scan_docs(docs, [".ipynb"]))
+
+    assert report.ingested == 1
+    skipped = _skipped(report)
+    assert set(skipped) == {"broken.ipynb"}
+    assert skipped["broken.ipynb"].reason == "load_failed"
+    assert skipped["broken.ipynb"].detail  # carries the error, not just a flag
+
+
+def test_report_lists_files_that_produce_no_chunks(fake_pipeline):
+    docs = fake_pipeline.paths.docs
+    _write_nb(docs / "empty.ipynb", "")
+
+    report = pipeline.ingest_files([docs / "empty.ipynb"])
+
+    assert report.ingested == 0
+    assert _skipped(report)["empty.ipynb"].reason == "no_chunks"
+
+
+def test_report_lists_changed_files_and_counts_unchanged_separately(fake_pipeline):
+    docs = fake_pipeline.paths.docs
+    _write_nb(docs / "a.ipynb", "v1")
+    _write_nb(docs / "b.ipynb", "other")
+    pipeline.ingest_files([docs / "a.ipynb", docs / "b.ipynb"])
+    _write_nb(docs / "a.ipynb", "v2 — edited")
+
+    report = pipeline.ingest_files([docs / "a.ipynb", docs / "b.ipynb"])
+
+    assert _skipped(report)["a.ipynb"].reason == "changed"
+    assert "b.ipynb" not in _skipped(report)
+    assert report.unchanged == 1
+
+
+def test_report_records_identical_copies_without_calling_them_skipped(fake_pipeline):
+    docs = fake_pipeline.paths.docs
+    _write_nb(docs / "a.ipynb", "same content")
+    shutil.copy(docs / "a.ipynb", docs / "Copy of a.ipynb")
+
+    report = pipeline.ingest_files(pipeline.scan_docs(docs, [".ipynb"]))
+
+    assert report.skipped == []
+    assert len(report.duplicates) == 1
+    assert report.ingested == 1
+
+
+def test_clean_run_has_no_summary_text(fake_pipeline):
+    docs = fake_pipeline.paths.docs
+    _write_nb(docs / "a.ipynb", "fine")
+
+    report = pipeline.ingest_files([docs / "a.ipynb"])
+
+    assert report.skipped == []
+    assert report.format_summary() == ""
+
+
+def test_summary_groups_failures_by_error_and_says_what_to_do():
+    from src.ingestion.report import DuplicateFile, IngestionReport, SkippedFile
+
+    err = "ModuleNotFoundError: No module named 'easyocr'"
+    report = IngestionReport(
+        skipped=[
+            *[SkippedFile(key=f"data/docs/deck{i}.pdf", reason="load_failed", detail=err) for i in range(12)],
+            SkippedFile(key="data/docs/other.pdf", reason="load_failed", detail="ValueError: bad"),
+            SkippedFile(key="data/docs/edited.pdf", reason="changed"),
+            SkippedFile(key="data/docs/empty.ipynb", reason="no_chunks"),
+        ],
+        duplicates=[DuplicateFile(key="data/docs/copy.pdf", original="data/docs/a.pdf")],
+    )
+
+    text = report.format_summary()
+
+    assert "15 file(s) were NOT indexed" in text
+    assert text.count("easyocr") == 1  # one heading for twelve files with the same error
+    assert "Failed to load (12)" in text and "... and 2 more" in text
+    assert "deck0.pdf" in text and "deck11.pdf" not in text
+    assert "ValueError: bad" in text
+    assert "--rebuild" in text and "edited.pdf" in text
+    assert "empty.ipynb" in text
+    assert "1 identical copy" in text
+
+
+def test_summary_with_only_duplicates_is_one_line():
+    from src.ingestion.report import DuplicateFile, IngestionReport
+
+    text = IngestionReport(duplicates=[DuplicateFile(key="b", original="a")]).format_summary()
+
+    assert "NOT indexed" not in text
+    assert "1 identical copy" in text
+
+
+def test_unsupported_extension_is_reported(fake_pipeline):
+    docs = fake_pipeline.paths.docs
+    (docs / "notes.txt").write_text("hello", encoding="utf-8")
+
+    report = pipeline.ingest_files([docs / "notes.txt"])
+
+    assert _skipped(report)["notes.txt"].reason == "load_failed"

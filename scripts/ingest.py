@@ -34,7 +34,10 @@ def main() -> None:
         print("No .pdf or .ipynb files found.")
         sys.exit(0)
 
-    ingest_files(files, rebuild=args.rebuild)
+    report = ingest_files(files, rebuild=args.rebuild)
+    summary = report.format_summary()
+    if summary:
+        print(summary)
 
 
 if __name__ == "__main__":
