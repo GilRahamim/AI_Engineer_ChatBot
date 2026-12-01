@@ -30,15 +30,16 @@ Always prioritize retrieval quality over generation quality. A good LLM cannot s
 | Sparse index | bm25s | Faster than rank_bm25 |
 | Fusion | RRF (custom) | $\text{RRF}(d) = \sum_{r} \frac{1}{k + \text{rank}_r(d)}$, $k=60$ |
 | Reranker | BAAI/bge-reranker-v2-m3 | Cross-encoder, supports Hebrew |
-| LLM | **GPT-OSS-20B** via LM Studio | Reasoning model, ~13GB VRAM |
+| LLM | **Qwen3.8-27B** (`qwen/qwen3.8-27b`) via LM Studio | Reasoning model, 17.7GB file: more than 16GB VRAM |
 | Eval | RAGAS | Faithfulness, context precision/recall |
 | Config | pydantic-settings | Type-safe config |
 
 GPU: NVIDIA RTX 5080, 16GB VRAM. Rough budget:
-- LLM (GPT-OSS-20B Q4_K_M): ~13GB
+- LLM (Qwen3.8-27B): 17.7GB, so part of it sits in system RAM
 - Embedder (BGE-M3): ~1.5GB
 - Reranker (BGE-reranker-v2-m3): ~0.6GB
-- Reserve: ~1GB
+- If chat is slow, set `embedding.device` and `retrieval.reranker.device` to `"cpu"` in `config.yaml`.
+- A GPT-OSS-20B (Q4_K_M, ~13GB) fits entirely; switch back with the steps under "Switching the LLM".
 
 ---
 
@@ -104,12 +105,13 @@ course_rag/
 
 ---
 
-## Local LLM setup (GPT-OSS-20B)
+## Local LLM setup (Qwen3.8-27B)
 
 LM Studio config:
-- Model: `openai/gpt-oss-20b` (Q4_K_M)
-- Context length: 16K-32K (start at 16K, increase as needed)
-- Reasoning effort: `medium` (`high` only for complex interview questions)
+- Model: `qwen/qwen3.8-27b`
+- Context length: 16K is enough for chat; concept cards need about 16K, so raise it if a card is cut off
+- Reasoning: LM Studio offers only on/off for Qwen. `generation.thinking.helper_effort: "none"` turns
+  thinking off for helper calls (verified with HyDE on 3.8). `medium`/`high` are GPT-OSS-only.
 - Server: `http://localhost:1234/v1` (OpenAI-compatible)
 - Flash Attention: enabled
 
