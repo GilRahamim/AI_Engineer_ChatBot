@@ -1757,6 +1757,90 @@
       "ingested_at": "2026-10-22T16:37:36.783130+00:00",
       "chunk_count": 62,
       "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/ascii_basics.ipynb": {
+      "hash": "6fbb4ef9f0dc3aafab7b313d5ed28e966f5055ac2f8d4b91272fb7b0982d5b82",
+      "ingested_at": "2026-12-01T18:38:15.245787+00:00",
+      "chunk_count": 7,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/concurrent_read.ipynb": {
+      "hash": "9418b8b5dc8fdb38ea44ea563ffa0673222c79c87a53ffc158601dc8a354599a",
+      "ingested_at": "2026-12-01T18:38:15.332302+00:00",
+      "chunk_count": 2,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/indexing_text_file.ipynb": {
+      "hash": "d3247ce86c34dbbded340835860c25b9b709f4523e6604649396773c14a88edd",
+      "ingested_at": "2026-12-01T18:38:15.405490+00:00",
+      "chunk_count": 7,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/SeleniumDemo.ipynb": {
+      "hash": "24a320005d26721863e074ed30820c6ca47dd2823f9585e37d623715b6b9ffbb",
+      "ingested_at": "2026-12-01T18:38:15.549139+00:00",
+      "chunk_count": 14,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/WorkingWithDataFiles.ipynb": {
+      "hash": "880d671787d213393d95ae221775e8d00456a35a380d35657fa92f182766864e",
+      "ingested_at": "2026-12-01T18:38:16.147413+00:00",
+      "chunk_count": 46,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/WorkingWithHugeFiles.ipynb": {
+      "hash": "6803bb81807fa9995fe9867e2817fa885a1243660631a6c0b555ab0633ed8260",
+      "ingested_at": "2026-12-01T18:38:16.253156+00:00",
+      "chunk_count": 3,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/WorkingWithWebData_partA.ipynb": {
+      "hash": "758248fad13e8b36d014ec2b89af201a4f39b1549874726fe57a2ae69311495b",
+      "ingested_at": "2026-12-01T18:38:16.566798+00:00",
+      "chunk_count": 49,
+      "duplicate_of": null
+    },
+    "data/docs/Intro/Working with Data/WorkingWithWebData_partB.ipynb": {
+      "hash": "6aa8b22cdeaa467506fc391ecab8a171ea26ec3669b06e68baa1686bfdf1d23b",
+      "ingested_at": "2026-12-01T18:38:16.880463+00:00",
+      "chunk_count": 75,
+      "duplicate_of": null
+    },
+    "data/docs/Topic 1 - Unsupervised Learning/Assignment - Clustering and Dimensionality Reduction.pdf": {
+      "hash": "3f826009bfd0de5ebee9314cb7055cecb09f5765044cdc5be741295ceb835edf",
+      "ingested_at": "2026-12-01T18:38:17.157035+00:00",
+      "chunk_count": 2,
+      "duplicate_of": null
+    },
+    "data/docs/Topic 3 - Deep Learning/Assignment - CNN.pdf": {
+      "hash": "cc8e78e706ffb6ebf88b46f0686cdac50cdc21ad0ac7a8586235ee163d639780",
+      "ingested_at": "2026-12-01T18:40:06.139377+00:00",
+      "chunk_count": 6,
+      "duplicate_of": null
+    },
+    "data/docs/Topic 3 - Deep Learning/Assignment -Transformers.pdf": {
+      "hash": "738996fa09842df56c76699fa87df0e950a118d92ef77c8f487a654c5f0fc79e",
+      "ingested_at": "2026-12-01T18:40:06.421408+00:00",
+      "chunk_count": 4,
+      "duplicate_of": null
+    },
+    "data/docs/Topic 3 - Deep Learning/Code NoteBook/Custom Dataset.ipynb": {
+      "hash": "c16d1cda92183ce623d2523bac46e1e9f3552d9b62da2e1958a82b84cad12ddb",
+      "ingested_at": "2026-12-01T18:40:06.690031+00:00",
+      "chunk_count": 13,
+      "duplicate_of": null
+    },
+    "data/docs/Topic 3 - Deep Learning/Code NoteBook/GPU performance.ipynb": {
+      "hash": "872d1f08cc069bcc9e569ff565eb9d8dd68f4b8262701b1c322fae20c6ebf9dc",
+      "ingested_at": "2026-12-01T18:40:06.769936+00:00",
+      "chunk_count": 7,
+      "duplicate_of": null
+    },
+    "data/docs/Topic 3 - Deep Learning/Deep Learning - Autoencoder & LSTM.pdf": {
+      "hash": "6e846e4d3ed4acda57ea87bedca852a1272282a058eff88379c11fc29da15f8d",
+      "ingested_at": "2026-12-01T18:40:07.252593+00:00",
+      "chunk_count": 11,
+      "duplicate_of": null
     }
   }
 }
