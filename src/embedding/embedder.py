@@ -18,7 +18,9 @@ class Embedder:
         logger.info("Loading embedder: %s on %s", cfg.model, cfg.device)
         # fp16 is fast on GPU but unsupported or slow on CPU.
         use_fp16 = cfg.device.startswith("cuda")
-        self._model = BGEM3FlagModel(cfg.model, use_fp16=use_fp16, device=cfg.device)
+        # FlagEmbedding names this `devices`; a `device=` kwarg is silently ignored
+        # and the model then runs on cuda:0 regardless of config.
+        self._model = BGEM3FlagModel(cfg.model, use_fp16=use_fp16, devices=cfg.device)
         self._batch_size = cfg.batch_size
         self._max_length = cfg.max_length
 
