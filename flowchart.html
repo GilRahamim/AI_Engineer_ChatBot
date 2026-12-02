@@ -46,16 +46,39 @@
     .section-title.offline  { background: #1e3a5f; color: #7dd3fc; }
     .section-title.online   { background: #14532d; color: #86efac; }
     .section-title.scripts  { background: #3b1f5e; color: #c4b5fd; }
+    .section-title.reading  { background: #5e3a12; color: #fcd34d; }
     .mermaid {
       background: #1e2330;
       border-radius: 10px;
       padding: 1.5rem 2rem;
     }
+    /* ── reading order ── */
+    .intro { color: #94a3b8; font-size: 0.9rem; line-height: 1.6; margin-bottom: 1rem; }
+    .phase { margin: 1.6rem 0 0.6rem; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em;
+             text-transform: uppercase; color: #fcd34d; }
+    .step { display: flex; gap: 1rem; background: #1e2330; border-radius: 10px;
+            padding: 1rem 1.2rem; margin-bottom: 0.7rem; border-left: 4px solid #f59e0b; }
+    .step .num { flex: 0 0 2.2rem; height: 2.2rem; border-radius: 50%; background: #f59e0b; color: #1a1205;
+                 font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .step h3 { font-size: 1rem; color: #e2e8f0; margin-bottom: 0.15rem; }
+    .step .file { font: 0.8rem Consolas, monospace; color: #7dd3fc; margin-bottom: 0.5rem; }
+    .step p, .step li { font-size: 0.86rem; line-height: 1.55; color: #cbd5e1; }
+    .step ul { margin: 0.3rem 0 0.4rem 1.1rem; }
+    .step code { background: #0f1117; padding: 1px 5px; border-radius: 3px; font-size: 0.82rem; color: #fde68a; }
+    .step .ask { margin-top: 0.5rem; padding: 0.45rem 0.7rem; background: #2a2210; border-radius: 6px;
+                 color: #fcd34d; font-size: 0.82rem; }
+    .step .ask b { color: #fbbf24; }
+    table.facts { width: 100%; border-collapse: collapse; background: #1e2330; border-radius: 10px;
+                  overflow: hidden; font-size: 0.85rem; }
+    table.facts th, table.facts td { padding: 0.55rem 0.8rem; text-align: left; border-bottom: 1px solid #2d3548;
+                                     color: #cbd5e1; vertical-align: top; }
+    table.facts th { background: #162032; color: #93c5fd; }
+    table.facts code { background: #0f1117; padding: 1px 5px; border-radius: 3px; color: #fde68a; }
   </style>
 </head>
 <body>
   <h1>AI Engineer Course RAG — System Flowchart</h1>
-  <p class="subtitle">GPT-OSS-20B · BGE-M3 · ChromaDB + BM25 · RRF · Cross-encoder Rerank · LM Studio</p>
+  <p class="subtitle">Qwen3.8-27B · BGE-M3 · ChromaDB + BM25 · RRF · Cross-encoder Rerank · LM Studio</p>
 
   <div class="charts">
 
@@ -150,7 +173,7 @@ flowchart TD
     subgraph GENERATION ["generation/pipeline.py"]
       CTX["Format context\n+ citations [1][2]…"]
       CTX --> PR["Load prompt template\n(task-specific .txt)"]
-      PR --> LLM["LLMClient\nGPT-OSS-20B\nvia LM Studio :1234"]
+      PR --> LLM["LLMClient\nQwen3.8-27B\nvia LM Studio :1234"]
       LLM --> ANS["answer_stream()\nstreaming deltas"]
     end
 
@@ -208,6 +231,218 @@ flowchart LR
     style STORE2 fill:#1e4d3a,stroke:#22c55e,color:#e2e8f0
     style RAGAS fill:#2d2040,stroke:#a855f7,color:#e2e8f0
       </div>
+    </div>
+
+    <!-- ── READING ORDER ──────────────────────────────────────── -->
+    <div>
+      <div class="section-title reading">Reading Order — Step by Step</div>
+      <p class="intro">
+        Read in this order: first the flow as the user sees it, then the pipeline code, then the pieces underneath.
+        Each step says what to understand and ends with a question an interviewer is likely to ask.
+        Line numbers match the files as committed; if a file changes, search for the function name.
+      </p>
+
+      <div class="phase">Phase A — The online flow (what happens on every question)</div>
+
+      <div class="step"><div class="num">1</div><div>
+        <h3>The chat loop</h3>
+        <div class="file">scripts/chat.py · main() · lines 56–112</div>
+        <ul>
+          <li>The order of calls: <code>condense_query</code> → <code>retrieve</code> → <code>answer_stream</code> → <code>format_sources</code>.</li>
+          <li>The query sent to retrieval is not always what you typed. A follow-up is rewritten into a standalone question, and <code>--topic</code> is prepended.</li>
+          <li>The full answer is buffered before printing, because LaTeX spans several stream tokens. History keeps only the last N turns.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “Why rewrite the follow-up before retrieving?” Because “explain that more” has no searchable content on its own.</div>
+      </div></div>
+
+      <div class="step"><div class="num">2</div><div>
+        <h3>The retrieval pipeline</h3>
+        <div class="file">src/retrieval/pipeline.py · retrieve_stages() · lines 31–64</div>
+        <ul>
+          <li>Four stages in order: dense, sparse, fuse, rerank. The function returns all four lists, which lets the eval see where a chunk was lost.</li>
+          <li>HyDE changes only the text that is <i>embedded</i>. BM25 always gets the original query.</li>
+          <li>BM25 has no metadata filter, so <code>file_type</code> is applied afterwards in Python. Dense uses ChromaDB's <code>where</code>.</li>
+          <li><code>_get_dense()</code> / <code>_get_sparse()</code> are lazy singletons: load once per process.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “How do you know whether a bad answer came from retrieval or from the LLM?” Compare the four stages for the expected chunk.</div>
+      </div></div>
+
+      <div class="step"><div class="num">3</div><div>
+        <h3>Fusion: RRF</h3>
+        <div class="file">src/retrieval/fusion.py · reciprocal_rank_fusion() · lines 9–25</div>
+        <ul>
+          <li>Score = sum over lists of <code>1 / (k + rank)</code>, with <code>k = 60</code>. A chunk found by both searches gets two contributions and rises.</li>
+          <li>It uses only ranks, never scores. Cosine similarity (0–1) and BM25 (unbounded) are not comparable, so this is the reason RRF is used.</li>
+          <li>Chunks are identified by <code>source::chunk_index</code> so the same chunk from both lists merges.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “Why not a weighted sum of the two scores?” The scales differ, and the weights would need tuning per corpus.</div>
+      </div></div>
+
+      <div class="step"><div class="num">4</div><div>
+        <h3>Reranker</h3>
+        <div class="file">src/retrieval/reranker.py · rerank() · lines 26–39</div>
+        <ul>
+          <li>A cross-encoder reads (query, chunk) <i>together</i> and outputs a relevance score. Embeddings (bi-encoder) encode them separately.</li>
+          <li>It is more accurate but slower, so it only sees the short fused list, not the whole index.</li>
+          <li>Model: <code>BAAI/bge-reranker-v2-m3</code>, also multilingual.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “Bi-encoder vs cross-encoder?” Bi-encoder: fast, precomputed vectors, good for recall. Cross-encoder: slow, joint attention, good for precision. Use the first to find candidates and the second to order them.</div>
+      </div></div>
+
+      <div class="step"><div class="num">5</div><div>
+        <h3>Query transforms: HyDE and condensing</h3>
+        <div class="file">src/retrieval/transforms.py · hyde_transform() line 86, condense_query() line 64, english_term() line 46</div>
+        <ul>
+          <li>HyDE: the LLM writes a short hypothetical answer, and that is embedded. An answer is closer in embedding space to a course chunk than a question is.</li>
+          <li>All three helpers call <code>LLMClient.helper()</code> with thinking off and a small token budget.</li>
+          <li><code>condense_query</code> and <code>english_term</code> catch errors and fall back to the original text, so a helper failure never breaks a chat turn.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “When does HyDE hurt?” When the LLM hallucinates a wrong hypothesis, the search is pulled in the wrong direction. That is why it is a config switch that is evaluated.</div>
+      </div></div>
+
+      <div class="step"><div class="num">6</div><div>
+        <h3>The generation pipeline</h3>
+        <div class="file">src/generation/pipeline.py · _format_context() 26, _build_messages() 35, answer_stream() 56, format_sources() 91</div>
+        <ul>
+          <li>Chunks become <code>[1] SOURCE: file</code> blocks inside a banner that says “reference only, not conversation”. This is a defence against instructions hidden in slides.</li>
+          <li>The prompt template is loaded from <code>config/prompts/&lt;task&gt;.txt</code>, with <code>system.txt</code> as the fallback.</li>
+          <li><code>format_sources</code> lists only the <code>[n]</code> the model actually cited. The numbers are positions in the retrieved list, so the list must not be reordered between answering and formatting.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “How do you reduce hallucination?” A numbered context, prompts that demand citations, a footer the student can verify, and faithfulness measured with RAGAS.</div>
+      </div></div>
+
+      <div class="step"><div class="num">7</div><div>
+        <h3>The LLM client</h3>
+        <div class="file">src/generation/llm_client.py · LLMClient · _request() line 39, helper() 85, stream() 132</div>
+        <ul>
+          <li>The OpenAI SDK pointed at LM Studio (<code>localhost:1234</code>). Every call goes through <code>_request</code>, so sampling and thinking control are identical everywhere.</li>
+          <li>Qwen3.8-27B is a reasoning model. <code>helper()</code> turns thinking off, because with a small <code>max_tokens</code> the reasoning would use the whole budget and leave an empty answer.</li>
+          <li><code>stream()</code> ignores reasoning deltas and strips leaked <code>&lt;think&gt;</code> tags with <code>ThinkStreamFilter</code>.</li>
+          <li><code>complete_json()</code> asks for schema-constrained output (used by concept cards) and falls back if the server rejects it.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “Why a local model?” Privacy, no per-token cost, and the model can be swapped by config only. The trade-off is speed: the 17.7 GB file is larger than the 16 GB of VRAM, so part of it sits in system RAM.</div>
+      </div></div>
+
+      <div class="phase">Phase B — The offline flow (how the indexes get built)</div>
+
+      <div class="step"><div class="num">8</div><div>
+        <h3>The ingestion pipeline</h3>
+        <div class="file">src/ingestion/pipeline.py · ingest_files() · lines 19–97</div>
+        <ul>
+          <li>Per file: hash → manifest status → load → chunk → embed → store dense + sparse → save manifest.</li>
+          <li>The manifest is saved after <b>every file</b>, so a crash never leaves chunks the manifest does not know about.</li>
+          <li>A changed file is <b>skipped with a warning</b>, not updated. Hard rule 1: chunks are never modified in place, so you rebuild.</li>
+          <li><code>sparse.build()</code> sits in a <code>finally</code> block: BM25 is built once at the end and still runs if the loop is interrupted.</li>
+          <li>One bad file is caught and reported, and it does not stop a long run.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “How do you handle re-ingesting?” Content hash in a manifest; the same content under a new name is recorded as a duplicate and not indexed twice.</div>
+      </div></div>
+
+      <div class="step"><div class="num">9</div><div>
+        <h3>The manifest</h3>
+        <div class="file">src/ingestion/manifest.py · Manifest.status() line 35, file_hash() line 66</div>
+        <ul>
+          <li>SHA-256 of the file, read in 64 KB blocks so large PDFs do not fill memory.</li>
+          <li>Status is <code>new</code>, <code>unchanged</code> or <code>changed</code>. A duplicate is a record with <code>duplicate_of</code> set and zero chunks.</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><div class="num">10</div><div>
+        <h3>Chunking</h3>
+        <div class="file">src/ingestion/chunkers.py · chunk_document() · lines 33–63</div>
+        <ul>
+          <li><code>RecursiveCharacterTextSplitter</code> tries the separators in order: <code>## </code>, <code>### </code>, <code>#### </code>, blank line, newline, space. It splits at the biggest natural boundary that fits, so headings stay with their text.</li>
+          <li><code>chunk_size</code>, <code>chunk_overlap</code> and <code>min_chunk_size</code> come from config. Tiny chunks are dropped.</li>
+          <li>Each chunk records its page (or cell) range, found by <code>bisect_right</code> over the segment start offsets. This is what makes “file · p.3” citations possible.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “How did you choose the chunk size?” A trade-off: small chunks are precise but lose context, and large chunks dilute the embedding. It is a config value, tuned by the eval, never hardcoded.</div>
+      </div></div>
+
+      <div class="step"><div class="num">11</div><div>
+        <h3>Loaders</h3>
+        <div class="file">src/ingestion/loaders.py · read_document()</div>
+        <ul>
+          <li>PDF through PyMuPDF + pymupdf4llm to Markdown (keeps headings), notebooks through nbformat (cells separated by type).</li>
+          <li>Output is a <code>Document</code> with <code>content</code> and <code>segments</code> (page or cell offsets), which the chunker uses.</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><div class="num">12</div><div>
+        <h3>Embedder</h3>
+        <div class="file">src/embedding/embedder.py · Embedder · lines 13–35</div>
+        <ul>
+          <li>BGE-M3 through FlagEmbedding. Only the <b>dense</b> vector is used (<code>return_dense=True</code>); the sparse side comes from BM25.</li>
+          <li>fp16 on GPU only. Documents and queries must use the same model, so changing the embedder means <code>--rebuild</code>.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “Why BGE-M3?” Multilingual, so Hebrew questions can find English slides.</div>
+      </div></div>
+
+      <div class="step"><div class="num">13</div><div>
+        <h3>Dense store</h3>
+        <div class="file">src/retrieval/dense.py · RetrievalResult line 16, DenseRetriever line 25</div>
+        <ul>
+          <li><code>RetrievalResult</code> is the Pydantic model passed between every layer: text, source, file_type, chunk_index, score, metadata.</li>
+          <li>ChromaDB with cosine distance. <code>score = 1 − distance</code> turns it into a similarity. IDs are <code>source::chunk_index</code>.</li>
+          <li>Adds go in batches of 5000 (Chroma's batch limit).</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><div class="num">14</div><div>
+        <h3>Sparse store</h3>
+        <div class="file">src/retrieval/sparse.py · SparseRetriever · add() 77, build() 95, _load() 49</div>
+        <ul>
+          <li>The corpus is a JSONL file, and the BM25 index is derived from it. <code>add()</code> appends and marks the index dirty. <code>build()</code> re-indexes once.</li>
+          <li>Self-healing on load: if the index is missing, or its document count differs from the corpus (an interrupted ingestion), it rebuilds.</li>
+          <li>Tokenizing uses English stop words, so a Hebrew query has no BM25 matches. That is why <code>english_term()</code> translates concepts for card retrieval.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “Why both dense and sparse?” Dense captures meaning but can miss exact terms, names and acronyms. BM25 is the opposite. Fusing them covers both failure modes.</div>
+      </div></div>
+
+      <div class="phase">Phase C — Config, evaluation and extras</div>
+
+      <div class="step"><div class="num">15</div><div>
+        <h3>Config</h3>
+        <div class="file">src/utils/config.py + config/config.yaml</div>
+        <ul>
+          <li>pydantic-settings gives a typed config. Every parameter (chunk size, top-k, k=60, model names, thinking style) is read from here.</li>
+          <li>Hard rule 2: no hardcoded parameters. Most “why this number?” questions are answered in <code>config.yaml</code>.</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><div class="num">16</div><div>
+        <h3>Evaluation</h3>
+        <div class="file">scripts/evaluate.py · src/evaluation/retrieval_eval.py · ragas_eval.py</div>
+        <ul>
+          <li>Golden Q&amp;A set (<code>data/eval/golden_qa.jsonl</code>) with labelled source chunks.</li>
+          <li><code>retrieval_eval.py</code> measures retrieval by stage; <code>ragas_eval.py</code> measures faithfulness and context precision/recall with an LLM judge.</li>
+          <li>Hard rule 3: run the eval before <i>and</i> after every retrieval change. Freeze the judge model before switching the generator, or scores move for the wrong reason.</li>
+        </ul>
+        <div class="ask"><b>Interview:</b> “How do you know a change helped?” Same golden set, same judge, compare against a saved baseline, and require no metric regression.</div>
+      </div></div>
+
+      <div class="step"><div class="num">17</div><div>
+        <h3>Extras built on top</h3>
+        <div class="file">src/generation/card.py · card_render.py · scripts/card.py, interview.py, flashcards.py, generate_pdf.py</div>
+        <ul>
+          <li>Concept cards use <b>per-section retrieval</b> and JSON-schema output. Items without a citation are dropped in code, not trusted to the prompt.</li>
+          <li>All of these reuse the same retrieve + generate functions from steps 2–7.</li>
+        </ul>
+      </div></div>
+
+      <div class="phase">Cheat sheet — the numbers and choices to remember</div>
+      <table class="facts">
+        <tr><th>Topic</th><th>Choice</th><th>Why</th></tr>
+        <tr><td>LLM</td><td><code>qwen/qwen3.8-27b</code> in LM Studio</td><td>Local reasoning model. 17.7 GB, larger than 16 GB VRAM, so part runs from RAM.</td></tr>
+        <tr><td>Embeddings</td><td>BGE-M3 (dense)</td><td>Multilingual, Hebrew + English</td></tr>
+        <tr><td>Vector store</td><td>ChromaDB, cosine</td><td>Persistent, metadata filters</td></tr>
+        <tr><td>Keyword search</td><td>bm25s</td><td>Exact terms and acronyms; faster than rank_bm25</td></tr>
+        <tr><td>Fusion</td><td>RRF, <code>k=60</code></td><td>Rank-based, so no score normalisation</td></tr>
+        <tr><td>Reranker</td><td>bge-reranker-v2-m3</td><td>Cross-encoder precision on a short list</td></tr>
+        <tr><td>Query rewrite</td><td>HyDE (optional), follow-up condensing</td><td>Closer to the document style; resolves “it / that”</td></tr>
+        <tr><td>Dedup</td><td>SHA-256 manifest</td><td>Incremental ingest; no duplicate chunks</td></tr>
+        <tr><td>Evaluation</td><td>RAGAS + stage-by-stage retrieval eval</td><td>Measure retrieval and generation separately</td></tr>
+        <tr><td>Principle</td><td>Retrieval quality first</td><td>A good LLM cannot save a bad context</td></tr>
+      </table>
     </div>
 
   </div>
