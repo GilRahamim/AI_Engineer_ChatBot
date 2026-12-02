@@ -43,3 +43,4 @@ Thumbs.db
 # Generated output
 summaries/
 graphify-out/
+.playwright-mcp/
