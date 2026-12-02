@@ -126,6 +126,12 @@ def main() -> None:
         action="store_true",
         help="Score retrieval against expected_sources only — no generation, no RAGAS judge",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Continue an interrupted run from <output>.partial.jsonl (answers and judge "
+             "scores already saved are reused; judge calls that timed out are retried)",
+    )
     args = parser.parse_args()
 
     setup_logging()
@@ -145,7 +151,12 @@ def main() -> None:
     else:
         from src.evaluation.ragas_eval import run_eval
 
-        results = run_eval(args.golden, question_ids=question_ids)
+        results = run_eval(
+            args.golden,
+            question_ids=question_ids,
+            checkpoint_path=args.output.with_suffix(".partial.jsonl"),
+            resume=args.resume,
+        )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with open(args.output, "w", encoding="utf-8") as f:

@@ -123,6 +123,9 @@ class EvaluationConfig(BaseModel):
     # the judge and RAGAS scores stop being comparable with older runs.
     judge_model: Optional[str] = None
     judge_base_url: Optional[str] = None
+    judge_reasoning_effort: Optional[str] = None  # "none" = thinking off; None = server default
+    judge_timeout: int = 900  # seconds per judge call (RAGAS default 180 turns slow calls into NaN)
+    judge_max_workers: int = 2  # parallel judge calls
     retrieval_ks: list[int] = [1, 3, 5, 8, 20]  # cutoffs for hit@k / recall@k / precision@k
     label_pool: int = 50  # candidates per retriever shown by scripts/label_sources.py
     label_max_files: int = 15  # candidate files listed per question when labelling

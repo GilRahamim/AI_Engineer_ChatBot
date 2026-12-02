@@ -81,8 +81,11 @@ chat:
 
 evaluation:
   golden_qa: "data/eval/golden_qa.jsonl"
-  judge_model: null              # RAGAS judge; null = generation.model (scores then shift with it)
+  judge_model: "qwen/qwen3.8-27b"  # frozen RAGAS judge; null would follow the generator and shift scores
   judge_base_url: null           # null = generation.base_url
+  judge_reasoning_effort: "none" # "none" turns Qwen thinking off: ~3x faster judge calls (null = server default)
+  judge_timeout: 900             # seconds per judge call; RAGAS default 180s turned slow calls into NaN
+  judge_max_workers: 2           # parallel judge calls (LM Studio serves one model, so keep this low)
   retrieval_ks: [1, 3, 5, 8, 20]  # cutoffs for hit@k / recall@k / precision@k
   label_pool: 50                  # candidates per retriever shown when labelling sources
   label_max_files: 15             # candidate files listed per question when labelling

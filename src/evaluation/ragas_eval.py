@@ -5,11 +5,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 from langchain_community.embeddings import HuggingFaceEmbeddings
 from langchain_openai import ChatOpenAI
 from ragas import EvaluationDataset, SingleTurnSample, evaluate
 from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
+from ragas.run_config import RunConfig
 from ragas.metrics import (
     answer_relevancy,
     context_precision,
@@ -17,6 +19,7 @@ from ragas.metrics import (
     faithfulness,
 )
 
+from src.evaluation.checkpoint import EvalCheckpoint
 from src.evaluation.retrieval_eval import (
     SourceMatcher,
     config_hash,
@@ -47,6 +50,11 @@ def _build_ragas_llm() -> LangchainLLMWrapper:
         api_key=cfg.generation.api_key,
         model=judge_model(),
         temperature=0.0,
+        extra_body=(
+            {"reasoning_effort": cfg.evaluation.judge_reasoning_effort}
+            if cfg.evaluation.judge_reasoning_effort
+            else None
+        ),
     )
     return LangchainLLMWrapper(lm)
 
@@ -64,7 +72,19 @@ def _build_ragas_embeddings() -> LangchainEmbeddingsWrapper:
 def run_eval(
     golden_path: Path,
     question_ids: list[str] | None = None,
+    checkpoint_path: Path | None = None,
+    resume: bool = False,
 ) -> dict[str, Any]:
+    """Answer and judge the golden questions.
+
+    With ``checkpoint_path`` every answer and every judged question is saved the moment
+    it exists; ``resume`` reuses them, so a crash does not cost the whole run.
+    """
+    ck = (
+        EvalCheckpoint(checkpoint_path, config_hash(config_summary()), resume=resume)
+        if checkpoint_path
+        else None
+    )
     questions = load_golden_qa(golden_path)
     if question_ids:
         questions = [q for q in questions if q["id"] in question_ids]
@@ -87,8 +107,24 @@ def run_eval(
         query = item["question"]
         ground_truth = item["ground_truth"]
         skip_ragas = item.get("skip_ragas", False)
-        logger.info("Processing %s: %s", qid, query[:60])
 
+        cached = ck.answer(qid) if ck else None
+        if cached:
+            logger.info("Reusing saved answer for %s", qid)
+            pq_entry, contexts = cached
+            retrieval_scores.append(pq_entry["retrieval"])
+            if not skip_ragas:
+                ragas_indices.append(len(per_question))
+                samples.append(SingleTurnSample(
+                    user_input=query,
+                    response=pq_entry["generated_answer"][:800],
+                    retrieved_contexts=contexts[:3],
+                    reference=ground_truth,
+                ))
+            per_question.append(pq_entry)
+            continue
+
+        logger.info("Processing %s: %s", qid, query[:60])
         stages = retrieve_stages(query)
         results = stages["final"]
         scored = score_question(item, stages, matcher, ks)
@@ -120,20 +156,33 @@ def run_eval(
             ))
 
         per_question.append(pq_entry)
-
-    dataset = EvaluationDataset(samples=samples)
-    result = evaluate(
-        dataset,
-        metrics=[faithfulness, answer_relevancy, context_precision, context_recall],
-        llm=ragas_llm,
-        embeddings=ragas_embeddings,
-    )
+        if ck:
+            ck.save_answer(qid, pq_entry, contexts)
 
     metric_names = ["faithfulness", "answer_relevancy", "context_precision", "context_recall"]
-    df = result.to_pandas()
+    run_config = RunConfig(
+        timeout=get_config().evaluation.judge_timeout,
+        max_workers=get_config().evaluation.judge_max_workers,
+    )
+    # One question per RAGAS call so each result can be saved as soon as it is judged.
+    for sample, pq_i in zip(samples, ragas_indices):
+        entry = per_question[pq_i]
+        scores = ck.scores(entry["id"]) if ck else None
+        if scores is None:
+            logger.info("Judging %s", entry["id"])
+            df = evaluate(
+                EvaluationDataset(samples=[sample]),
+                metrics=[faithfulness, answer_relevancy, context_precision, context_recall],
+                llm=ragas_llm,
+                embeddings=ragas_embeddings,
+                run_config=run_config,
+            ).to_pandas()
+            scores = {name: float(df[name].iloc[0]) for name in metric_names}
+            if ck:
+                ck.save_scores(entry["id"], scores)
+        entry.update(scores)
 
-    for df_i, pq_i in enumerate(ragas_indices):
-        per_question[pq_i].update(df[metric_names].iloc[df_i].to_dict())
+    df = pd.DataFrame([per_question[i] for i in ragas_indices], columns=metric_names)
 
     cfg_summary = config_summary()
     return {
