@@ -27,7 +27,7 @@ Query
         └─► Sparse retrieval  (BM25)
               └─► RRF fusion
                     └─► Cross-encoder rerank
-                          └─► LLM (GPT-OSS-20B via LM Studio)
+                          └─► LLM (Qwen3.8-27B via LM Studio)
                                 └─► Answer + inline citations
 ```
 
@@ -52,7 +52,7 @@ data/docs/  ──►  Loader (PDF / Jupyter)  ──►  Chunker  ──►  BG
 | Sparse index | bm25s |
 | Fusion | Custom RRF (k=60) |
 | Reranker | BAAI/bge-reranker-v2-m3 |
-| LLM | GPT-OSS-20B via LM Studio (OpenAI-compatible API) |
+| LLM | Qwen3.8-27B via LM Studio (OpenAI-compatible API) |
 | Evaluation | RAGAS |
 | Config | pydantic-settings + YAML |
 
@@ -64,7 +64,7 @@ Tested on an NVIDIA RTX 5080 (16 GB VRAM). Approximate VRAM budget:
 
 | Component | VRAM |
 |---|---|
-| GPT-OSS-20B Q4_K_M (LM Studio) | ~13 GB |
+| Qwen3.8-27B (LM Studio, 17.7 GB file, part offloaded to system RAM) | 16 GB+ (exceeds VRAM) |
 | BGE-M3 embedder | ~1.5 GB |
 | BGE-reranker-v2-m3 | ~0.6 GB |
 | Reserve | ~1 GB |
@@ -88,7 +88,7 @@ pip install -e .
 
 ### 2. Configure LM Studio
 
-- Download and load `openai/gpt-oss-20b` (Q4_K_M quantization)
+- Download and load `qwen/qwen3.8-27b`
 - Start the local server at `http://localhost:1234/v1`
 - Enable Flash Attention, set context length to 16K–32K
 
@@ -271,7 +271,7 @@ retrieval:
 
 generation:
   base_url: "http://localhost:1234/v1"
-  model: "openai/gpt-oss-20b"
+  model: "qwen/qwen3.8-27b"
   temperature: 0.1
   reasoning_effort: "medium"   # set to "high" for complex interview questions
   thinking:
