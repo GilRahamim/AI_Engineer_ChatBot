@@ -21,7 +21,7 @@ ingestion:
 embedding:
   model: "BAAI/bge-m3"
   batch_size: 32
-  device: "cuda"                 # "cpu" frees ~1.5GB VRAM for a larger LLM
+  device: "cpu"                 # "cpu" frees ~1.5GB VRAM for a larger LLM
   normalize: true
   max_length: 512
 
@@ -36,7 +36,7 @@ retrieval:
     enabled: true
     model: "BAAI/bge-reranker-v2-m3"
     top_n: 8
-    device: "cuda"               # "cpu" frees ~0.6GB VRAM; slower but fine for ~20 pairs
+    device: "cpu"               # "cpu" frees ~0.6GB VRAM; slower but fine for ~20 pairs
   hyde:
     enabled: true
 
