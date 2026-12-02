@@ -107,7 +107,9 @@ async def on_message(message: cl.Message) -> None:
 
     # Retrieve
     async with cl.Step(name="Retrieving course material") as step:
-        results = retrieve(query)
+        # Blocking work (HyDE call, embedding, rerank) must leave the event loop, or the
+        # browser's websocket times out and Chainlit shows "could not reach the server".
+        results = await cl.make_async(retrieve)(query)
         if not results:
             step.output = "No relevant documents found."
             await cl.Message(content="No relevant documents found in the course materials.").send()
@@ -116,7 +118,7 @@ async def on_message(message: cl.Message) -> None:
         step.output = f"{len(results)} chunks from: {', '.join(sources[:4])}"
 
     async with cl.Step(name=f"Generating answer [{TASK_DESCRIPTIONS[task]}]"):
-        response = answer(query, results, task=task, history=history)
+        response = await cl.make_async(answer)(query, results, task=task, history=history)
         response = _fix_latex_delimiters(response)
 
     # Sources footer
